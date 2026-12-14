@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document Viewer - SafeDocs</title>
+    <style>
+        :root {
+            --bg: #f6fbff;
+            --panel: #ffffff;
+            --ink: #0b2333;
+            --muted: #4f6676;
+            --accent: #006d77;
+            --line: #cfe2ee;
+            --danger: #b3261e;
+            --ok: #1f7a4a;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+            color: var(--ink);
+            background:
+                radial-gradient(900px 420px at -10% -10%, #d9f0ff 0%, transparent 65%),
+                radial-gradient(800px 420px at 110% 10%, #d5ffe4 0%, transparent 65%),
+                var(--bg);
+            min-height: 100vh;
+            padding: 1rem;
+        }
+
+        .shell {
+            max-width: 1100px;
+            margin: 0 auto;
+            display: grid;
+            gap: 1rem;
+        }
+
+        .header,
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 1rem;
+            box-shadow: 0 10px 24px rgba(22, 57, 79, 0.08);
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.8rem;
+        }
+
+        h1, h2 {
+            margin: 0;
+        }
+
+        h1 {
+            font-size: 1.3rem;
+        }
+
+        h2 {
+            font-size: 1.1rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .meta {
+            color: var(--muted);
+            margin-top: 0.25rem;
+            font-size: 0.92rem;
+        }
+
+        .actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .btn,
+        button {
+            text-decoration: none;
+            border: none;
+            border-radius: 10px;
+            padding: 0.62rem 0.85rem;
+            background: var(--accent);
+            color: #fff;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn.secondary,
+        button.secondary {
+            background: var(--muted);
+        }
+
+        .message {
+            margin-top: 0.7rem;
+            padding: 0.75rem;
+            border-radius: 10px;
+            border: 1px solid transparent;
+            display: none;
+        }
+
+        .message.show {
+            display: block;
+        }
+
+        .message.error {
+            background: #ffebee;
+            border-color: #ef9a9a;
+            color: var(--danger);
+        }
+
+        .message.success {
+            background: #e9f8ef;
+            border-color: #b6e3c7;
+            color: var(--ok);
+        }
+
+        .meta-grid {
+            display: grid;
+            gap: 0.7rem;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .field {
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            padding: 0.65rem;
+            background: #fbfeff;
+        }
+
+        .label {
+            color: var(--muted);
+            font-size: 0.84rem;
+            margin-bottom: 0.2rem;
+        }
+
+        .value {
+            font-weight: 600;
+            word-break: break-word;
+        }
+
+
+        .record-note {
+            margin: 0.8rem 0 0;
+            font-size: 0.88rem;
+            color: #4a5b70;
+        }
+
+        .shard-badge {
+            display: inline-block;
+            padding: 0.15rem 0.55rem;
+            border-radius: 999px;
+            background: #e7f0fb;
+            border: 1px solid #c4d8f0;
+            color: #1f4e85;
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+
+        code.storage-ref {
+            font-size: 0.85rem;
+            word-break: break-all;
+        }
+
+        .form-grid {
+            display: grid;
+            gap: 0.7rem;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .form-group {
+            display: grid;
+            gap: 0.4rem;
+        }
+
+        .form-group label {
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .full {
+            grid-column: 1 / -1;
+        }
+
+        input,
+        select {
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 0.58rem;
+            font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+        }
+
+        .checkbox {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+
+        .btn.danger {
+            background: var(--danger);
+        }
+
+        .btn.danger:hover {
+            background: #8b1a14;
+        }
+
+        /* Delete Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.4);
+        }
+
+        .modal.show {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background-color: var(--panel);
+            padding: 2rem;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            box-shadow: 0 10px 24px rgba(22, 57, 79, 0.15);
+            max-width: 400px;
+            width: 90%;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .modal-header h2 {
+            margin: 0;
+            color: var(--danger);
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--muted);
+        }
+
+        .close-btn:hover {
+            color: var(--ink);
+        }
+
+        .permissions-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 0.8rem;
+        }
+
+        .permissions-table th,
+        .permissions-table td {
+            border: 1px solid var(--line);
+            padding: 0.58rem;
+            text-align: left;
+            font-size: 0.92rem;
+        }
+
+        .permissions-table th {
+            background: #f2f8fc;
+            color: var(--muted);
+            font-weight: 700;
+        }
+
+        .permissions-table td .btn {
+            padding: 0.35rem 0.55rem;
+            font-size: 0.82rem;
+        }
+
+        @media (max-width: 860px) {
+            .meta-grid,
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="shell">
+        <section class="header">
+            <div>
+                <h1>Document Viewer</h1>
+                <div class="meta">Welcome, {{ display_name }} ({{ role }})</div>
+            </div>
+            <div class="actions">
+                {% if can_delete %}
+                <button class="btn danger" id="deleteDocBtn" type="button">Delete Document</button>
+                {% endif %}
+                <a class="btn secondary" href="/documents">Back to Documents</a>
+                <a class="btn secondary" href="/dashboard">Dashboard</a>
+            </div>
+        </section>
+
+        {% if error_message %}
+        <section class="panel">
+            <h2>Cannot Open Document</h2>
+            <div class="message error show">{{ error_message }}</div>
+        </section>
+        {% elif document and requires_password %}
+        <section class="panel">
+            <h2>Protected Document</h2>
+            <p>This document is password protected. Enter the password to continue.</p>
+            {% if password_error %}
+            <div class="message error show">{{ password_error }}</div>
+            {% endif %}
+            <form method="post" action="/documents/{{ document.DocID }}/view" style="display: grid; gap: 0.7rem; max-width: 460px;">
+                <label for="document_password">Document Password</label>
+                <input id="document_password" name="document_password" type="password" required placeholder="Enter document password">
+                <button type="submit">Open Document</button>
+            </form>
+        </section>
+        {% elif document %}
+        <section class="panel">
+            <h2>{{ document.DocName }}</h2>
+            {% set normalized_conf_level = (document.ConfidentialityLevel or '')|replace('Confidentiality ', '')|trim %}
+            <div class="meta-grid">
+                <div class="field"><div class="label">Doc ID</div><div class="value">{{ document.DocID }}</div></div>
+                <div class="field"><div class="label">Owner</div><div class="value">{{ document.OwnerName or ('User ' ~ document.OwnerUserID) }}</div></div>
+                <div class="field"><div class="label">Organization</div><div class="value">{{ document.OrganizationName or ('Organization ' ~ document.OrganizationID) }}</div></div>
+                <div class="field"><div class="label">Confidentiality</div><div class="value">{{ document.ConfidentialityLevel }}</div></div>
+                <div class="field"><div class="label">Your Access</div><div class="value">{% if document.IsOwner %}Owner{% elif document.CanEdit %}Edit{% else %}View{% endif %}</div></div>
+                <div class="field"><div class="label">Size / Pages</div><div class="value">{{ (document.DocSize / 1024)|round(1) }} KB &middot; {{ document.NumberOfPages }} pages</div></div>
+                <div class="field"><div class="label">Created</div><div class="value">{{ (document.CreatedAt or '')[:16]|replace('T', ' ') }} UTC</div></div>
+                <div class="field"><div class="label">Last Modified</div><div class="value">{{ (document.LastModifiedAt or '')[:16]|replace('T', ' ') }} UTC</div></div>
+                <div class="field"><div class="label">Stored On</div><div class="value"><span class="shard-badge">Shard {{ document.ShardIndex }}</span> <span style="font-size:0.85rem;color:#4a5b70;">OrganizationID {{ document.OrganizationID }} % 3</span></div></div>
+                <div class="field"><div class="label">Storage Reference</div><div class="value"><code class="storage-ref">{{ document.FilePath }}</code></div></div>
+            </div>
+            <p class="record-note">SafeDocs manages the document record, its access rules and its password gate. File contents are not stored by this service; the storage reference identifies where a file would live.</p>
+        </section>
+
+        <section class="panel">
+            <h2>Modify Document</h2>
+            {% if can_edit %}
+            <p>Update metadata below. Changes will be saved through the secure API.</p>
+            <div id="updateMessage" class="message"></div>
+            <form id="updateForm" style="display: grid; gap: 0.8rem;">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="docName">Document Name</label>
+                        <input id="docName" type="text" value="{{ document.DocName }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="docSize">Document Size</label>
+                        <input id="docSize" type="number" min="1" value="{{ document.DocSize }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="numPages">Number of Pages</label>
+                        <input id="numPages" type="number" min="1" value="{{ document.NumberOfPages }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="confLevel">Confidentiality Level</label>
+                        <select id="confLevel" required>
+                            <option value="Level I" {% if normalized_conf_level == "Level I" %}selected{% endif %}>Level I</option>
+                            <option value="Level II" {% if normalized_conf_level == "Level II" %}selected{% endif %}>Level II</option>
+                            <option value="Level III" {% if normalized_conf_level == "Level III" %}selected{% endif %}>Level III</option>
+                            <option value="Level IV" {% if normalized_conf_level == "Level IV" %}selected{% endif %}>Level IV</option>
+                            <option value="Level V" {% if normalized_conf_level == "Level V" %}selected{% endif %}>Level V</option>
+                            <option value="Level VI" {% if normalized_conf_level == "Level VI" %}selected{% endif %}>Level VI</option>
+                            <option value="Level VII" {% if normalized_conf_level == "Level VII" %}selected{% endif %}>Level VII</option>
+                            <option value="Level VIII" {% if normalized_conf_level == "Level VIII" %}selected{% endif %}>Level VIII</option>
+                            <option value="Level IX" {% if normalized_conf_level == "Level IX" %}selected{% endif %}>Level IX</option>
+                            <option value="Level X" {% if normalized_conf_level == "Level X" %}selected{% endif %}>Level X</option>
+                        </select>
+                    </div>
+                    <!-- <div class="form-group">
+                        <label for="ownerId">Owner User ID</label>
+                        <input id="ownerId" type="number" min="1" value="{{ document.OwnerUserID }}" required>
+                    </div> -->
+                    <!-- <div class="form-group">
+                        <label for="orgId">Organization ID</label>
+                        <input id="orgId" type="number" min="1" value="{{ document.OrganizationID }}" required>
+                    </div> -->
+                    
+                    <div class="form-group full checkbox">
+                        <input id="isProtected" type="checkbox" {% if document.IsPasswordProtected %}checked{% endif %}>
+                        <label for="isProtected" style="margin: 0;">Password protect this document</label>
+                    </div>
+                    <div class="form-group full">
+                        <label for="docPassword">Document Password (required when enabling password protection)</label>
+                        <input id="docPassword" type="password" placeholder="Leave blank to keep existing password">
+                    </div>
+                </div>
+                <div style="display: flex; gap: 0.55rem; flex-wrap: wrap;">
+                    <button type="submit">Save Changes</button>
+                    <button type="button" class="secondary" onclick="window.location.reload()">Reset</button>
+                </div>
+            </form>
+            {% else %}
+            <div class="message show" style="background: #eef7f0; border: 1px solid #cde5d2; color: #24613a;">
+                You have view-only access for this document.
+            </div>
+            {% endif %}
+        </section>
+
+        {% if document.IsOwner or role == "Admin" %}
+        <section class="panel">
+            <h2>Manage Document Access</h2>
+            <p>As the document owner (or admin), you can grant or revoke access for members in this document's organization.</p>
+            <div id="accessMessage" class="message"></div>
+
+            <form id="grantAccessForm" style="display: grid; gap: 0.8rem;">
+                <div class="form-grid">
+                    <div class="form-group full">
+                        <label for="grantUserId">User</label>
+                        <select id="grantUserId" required>
+                            <option value="">Loading users...</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="grantAccessType">Access Type</label>
+                        <select id="grantAccessType" required>
+                            <option value="View">View</option>
+                            <option value="Edit">Edit</option>
+                            <option value="Delete">Delete</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="display: flex; align-items: end;">
+                        <button id="grantAccessBtn" type="submit">Grant Access</button>
+                    </div>
+                </div>
+            </form>
+
+            <div style="overflow-x: auto;">
+                <table class="permissions-table">
+                    <thead>
+                        <tr>
+                            <th>Permission ID</th>
+                            <th>User</th>
+                            <th>Access Type</th>
+                            <th>Granted At</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="permissionsBody">
+                        <tr>
+                            <td colspan="5">Loading permissions...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        {% endif %}
+        {% endif %}
+    </main>
+
+    {% if document and can_edit and not requires_password %}
+    <script>
+        const form = document.getElementById('updateForm');
+        const message = document.getElementById('updateMessage');
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+
+            const payload = {
+                DocName: document.getElementById('docName').value.trim(),
+                DocSize: Number(document.getElementById('docSize').value),
+                NumberOfPages: Number(document.getElementById('numPages').value),
+                ConfidentialityLevel: document.getElementById('confLevel').value.trim(),
+                IsPasswordProtected: document.getElementById('isProtected').checked,
+            };
+
+            const candidatePassword = document.getElementById('docPassword').value;
+            if (candidatePassword) {
+                payload.DocumentPassword = candidatePassword;
+            }
+
+            message.className = 'message show';
+            message.textContent = 'Saving changes...';
+
+            try {
+                const response = await fetch('/api/documents/{{ document.DocID }}', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(payload),
+                });
+
+                const contentType = response.headers.get('content-type');
+                const isJson = contentType && contentType.includes('application/json');
+
+                if (isJson) {
+                    const data = await response.json();
+                    if (response.ok) {
+                        message.className = 'message success show';
+                        message.textContent = 'Document updated successfully.';
+                    } else {
+                        message.className = 'message error show';
+                        message.textContent = data.error || 'Failed to update document.';
+                    }
+                } else {
+                    const text = await response.text();
+                    message.className = 'message error show';
+                    if (response.ok) {
+                        message.textContent = 'Document updated successfully.';
+                    } else {
+                        console.error('Server error response:', text);
+                        message.textContent = `Server error (${response.status}). Check console for details.`;
+                    }
+                }
+            } catch (error) {
+                message.className = 'message error show';
+                message.textContent = 'Network error: ' + error.message;
+                console.error('Update request error:', error);
+            }
+        });
+    </script>
+    {% endif %}
+
+    {% if document and not requires_password and (document.IsOwner or role == "Admin") %}
+    <script>
+        const grantAccessForm = document.getElementById('grantAccessForm');
+        const grantUserId = document.getElementById('grantUserId');
+        const grantAccessType = document.getElementById('grantAccessType');
+        const grantAccessBtn = document.getElementById('grantAccessBtn');
+        const permissionsBody = document.getElementById('permissionsBody');
+        const accessMessage = document.getElementById('accessMessage');
+
+        // Names and e-mails come from the database; never inject them as raw HTML.
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function showAccessMessage(text, isError = false) {
+            accessMessage.className = `message show ${isError ? 'error' : 'success'}`;
+            accessMessage.textContent = text;
+        }
+
+        function renderUsers(users) {
+            if (!Array.isArray(users) || users.length === 0) {
+                grantUserId.innerHTML = '<option value="">No active users available for this document</option>';
+                grantUserId.disabled = true;
+                grantAccessBtn.disabled = true;
+                return;
+            }
+
+            grantUserId.disabled = false;
+            grantAccessBtn.disabled = false;
+            grantUserId.innerHTML = users
+                .map((user) => {
+                    const name = user.Name || 'Unnamed user';
+                    const email = user.Email || 'no-email';
+                    return `<option value="${escapeHtml(user.UserID)}">${escapeHtml(name)} (${escapeHtml(email)})</option>`;
+                })
+                .join('');
+        }
+
+        function renderPermissions(permissions) {
+            if (!Array.isArray(permissions) || permissions.length === 0) {
+                permissionsBody.innerHTML = '<tr><td colspan="5">No explicit permissions granted yet.</td></tr>';
+                return;
+            }
+
+            permissionsBody.innerHTML = permissions
+                .map((permission) => {
+                    const userLabel = permission.UserName
+                        ? `${permission.UserName} (${permission.UserEmail || permission.UserID})`
+                        : String(permission.UserID);
+                    const grantedAt = (permission.GrantedAt || '-').replace('T', ' ').slice(0, 16);
+
+                    return `
+                        <tr>
+                            <td>${escapeHtml(permission.PermissionID)}</td>
+                            <td>${escapeHtml(userLabel)}</td>
+                            <td>${escapeHtml(permission.AccessType)}</td>
+                            <td>${escapeHtml(grantedAt)}</td>
+                            <td>
+                                <button
+                                    type="button"
+                                    class="btn danger revoke-permission-btn"
+                                    data-permission-id="${escapeHtml(permission.PermissionID)}"
+                                >
+                                    Revoke
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                })
+                .join('');
+        }
+
+        async function loadPermissions() {
+            try {
+                const response = await fetch('/api/documents/{{ document.DocID }}/permissions');
+                const contentType = response.headers.get('content-type') || '';
+                const isJson = contentType.includes('application/json');
+
+                if (!isJson) {
+                    const text = await response.text();
+                    throw new Error(`Server returned non-JSON response (${response.status}): ${text.substring(0, 120)}`);
+                }
+
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to load access settings.');
+                }
+
+                renderUsers(data.manageable_users || []);
+                renderPermissions(data.permissions || []);
+            } catch (error) {
+                showAccessMessage(error.message, true);
+                permissionsBody.innerHTML = '<tr><td colspan="5">Failed to load permissions.</td></tr>';
+            }
+        }
+
+        grantAccessForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+
+            const userIdValue = Number(grantUserId.value);
+            if (!userIdValue) {
+                showAccessMessage('Please choose a user.', true);
+                return;
+            }
+
+            grantAccessBtn.disabled = true;
+            grantAccessBtn.textContent = 'Granting...';
+
+            try {
+                const response = await fetch('/api/permissions/grant', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        doc_id: Number('{{ document.DocID }}'),
+                        user_id: userIdValue,
+                        access_type: grantAccessType.value,
+                    }),
+                });
+
+                const contentType = response.headers.get('content-type') || '';
+                const isJson = contentType.includes('application/json');
+                if (!isJson) {
+                    const text = await response.text();
+                    throw new Error(`Server returned non-JSON response (${response.status}): ${text.substring(0, 120)}`);
+                }
+
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to grant permission.');
+                }
+
+                showAccessMessage(data.message || 'Permission granted successfully.');
+                await loadPermissions();
+            } catch (error) {
+                showAccessMessage(error.message, true);
+            } finally {
+                grantAccessBtn.disabled = false;
+                grantAccessBtn.textContent = 'Grant Access';
+            }
+        });
+
+        permissionsBody.addEventListener('click', async (event) => {
+            const target = event.target;
+            if (!(target instanceof HTMLElement)) {
+                return;
+            }
+
+            if (!target.classList.contains('revoke-permission-btn')) {
+                return;
+            }
+
+            const permissionId = Number(target.getAttribute('data-permission-id'));
+            if (!permissionId) {
+                showAccessMessage('Invalid permission selected.', true);
+                return;
+            }
+
+            target.textContent = 'Revoking...';
+            target.setAttribute('disabled', 'disabled');
+
+            try {
+                const response = await fetch('/api/permissions/revoke', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ permission_id: permissionId }),
+                });
+
+                const contentType = response.headers.get('content-type') || '';
+                const isJson = contentType.includes('application/json');
+                if (!isJson) {
+                    const text = await response.text();
+                    throw new Error(`Server returned non-JSON response (${response.status}): ${text.substring(0, 120)}`);
+                }
+
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to revoke permission.');
+                }
+
+                showAccessMessage(data.message || 'Permission revoked successfully.');
+                await loadPermissions();
+            } catch (error) {
+                showAccessMessage(error.message, true);
+                target.textContent = 'Revoke';
+                target.removeAttribute('disabled');
+            }
+        });
+
+        loadPermissions();
+    </script>
+    {% endif %}
+
+    <!-- Delete Confirmation Modal -->
+    {% if can_delete %}
+    <div id="deleteModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Delete Document?</h2>
+                <button class="close-btn" id="closeDeleteBtn">&times;</button>
+            </div>
+            <p>Are you sure you want to delete "<strong>{{ document.DocName }}</strong>" (ID: {{ document.DocID }})? This action cannot be undone.</p>
+            <div style="display: flex; gap: 0.55rem; margin-top: 1.5rem;">
+                <button id="confirmDeleteBtn" class="btn danger">Delete</button>
+                <button id="cancelDeleteBtn" class="btn secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const deleteModal = document.getElementById('deleteModal');
+        const deleteDocBtn = document.getElementById('deleteDocBtn');
+        const closeDeleteBtn = document.getElementById('closeDeleteBtn');
+        const cancelDeleteBtn = document.getElementById('cancelDeleteBtn');
+        const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
+
+        if (deleteDocBtn) {
+            deleteDocBtn.addEventListener('click', () => {
+                deleteModal.classList.add('show');
+            });
+
+            closeDeleteBtn.addEventListener('click', () => {
+                deleteModal.classList.remove('show');
+            });
+
+            cancelDeleteBtn.addEventListener('click', () => {
+                deleteModal.classList.remove('show');
+            });
+
+            deleteModal.addEventListener('click', (event) => {
+                if (event.target === deleteModal) {
+                    deleteModal.classList.remove('show');
+                }
+            });
+
+            confirmDeleteBtn.addEventListener('click', async () => {
+                confirmDeleteBtn.textContent = 'Deleting...';
+                confirmDeleteBtn.disabled = true;
+
+                try {
+                    const response = await fetch('/api/documents/{{ document.DocID }}', {
+                        method: 'DELETE',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                    });
+
+                    // Check if response is JSON
+                    const contentType = response.headers.get('content-type');
+                    const isJson = contentType && contentType.includes('application/json');
+                    
+                    if (isJson) {
+                        const data = await response.json();
+                        if (response.ok) {
+                            deleteModal.classList.remove('show');
+                            alert('Document deleted successfully. Redirecting...');
+                            window.location.href = '/documents';
+                        } else {
+                            const errorMsg = data.error || 'Failed to delete document.';
+                            alert(errorMsg);
+                            confirmDeleteBtn.textContent = 'Delete';
+                            confirmDeleteBtn.disabled = false;
+                        }
+                    } else {
+                        // Response is HTML or other non-JSON format (likely an error page)
+                        const text = await response.text();
+                        const errorMsg = response.ok 
+                            ? 'Document deleted successfully. Redirecting...' 
+                            : `Server error (${response.status}): ${text.substring(0, 100)}`;
+                        
+                        if (response.ok) {
+                            alert(errorMsg);
+                            window.location.href = '/documents';
+                        } else {
+                            console.error('Delete error response:', text);
+                            alert('Failed to delete document. Server returned: ' + response.status);
+                            confirmDeleteBtn.textContent = 'Delete';
+                            confirmDeleteBtn.disabled = false;
+                        }
+                    }
+                } catch (error) {
+                    console.error('Delete request error:', error);
+                    alert('Error deleting document: ' + error.message);
+                    confirmDeleteBtn.textContent = 'Delete';
+                    confirmDeleteBtn.disabled = false;
+                }
+            });
+        }
+    </script>
+    {% endif %}
+</body>
+</html>

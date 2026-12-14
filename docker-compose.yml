@@ -1,0 +1,20 @@
+# One MySQL 8 server hosting the three shard databases used by the demo.
+# Start:  docker compose up -d
+# Then:   DB_PORT=3307 DB_PASSWORD=safedocs-dev python scripts/seed_demo.py --reset
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: safedocs-dev   # local development only
+    ports:
+      - "3307:3306"
+    command: ["--lower-case-table-names=1"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-psafedocs-dev"]
+      interval: 5s
+      retries: 20
+    volumes:
+      - safedocs-mysql:/var/lib/mysql
+
+volumes:
+  safedocs-mysql:
